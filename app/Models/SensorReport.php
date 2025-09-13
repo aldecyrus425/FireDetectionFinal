@@ -5,19 +5,20 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class sensorData extends Model
+class SensorReport extends Model
 {
     use HasFactory;
 
-    protected $table = 'sensor_data';
+    protected $table = 'sensor_report';
+
     protected $fillable = [
         'sensorID',
         'lpg_value',
         'co_value',
         'smoke_value',
         'fire_value',
-        'time',
-        'date'
+        'date',
+        'time'
     ];
 
     protected $casts = [
@@ -32,6 +33,4 @@ class sensorData extends Model
     {
         return $this->belongsTo(sensor::class, 'sensorID', 'sensorID');
     }
-
-    
 }

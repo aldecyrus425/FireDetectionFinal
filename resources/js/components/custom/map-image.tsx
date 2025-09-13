@@ -1,10 +1,16 @@
 import React from 'react'
-import map from '../../assets/sample-map.jpg'
 
-const MapImage = () => {
+interface imageProps {
+  src: string;
+}
+
+const MapImage = ({src} : imageProps) => {
+
+
+
   return (
     <>
-    <img src={map} alt="" className='h-full w-full object-center' />
+    <img src={src} alt="" className='h-full w-full object-center' />
     </>
   )
 }

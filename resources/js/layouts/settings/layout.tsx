@@ -22,6 +22,16 @@ const sidebarNavItems: NavItem[] = [
         href: '/settings/appearance',
         icon: null,
     },
+    {
+        title: 'Map Configuration',
+        href: '/settings/map',
+        icon: null,
+    },
+    {
+        title: 'Message Configuration',
+        href: '/settings/message',
+        icon: null,
+    },
 ];
 
 export default function SettingsLayout({ children }: PropsWithChildren) {

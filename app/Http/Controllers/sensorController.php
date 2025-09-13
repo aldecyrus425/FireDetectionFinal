@@ -3,12 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Events\AssignToClassEvent;
+use App\Events\GraphEvent;
 use App\Mail\AlertMail;
-use App\Models\contacts;
-use App\Models\message;
-use App\Models\sensor;
-use App\Models\sensorData;
-use App\Models\sensorThresholds;
+use App\Models\ActiveSensorHistory;
+use App\Models\Contacts;
+use App\Models\MailingKeys;
+use App\Models\Message;
+use App\Models\Messages;
+use App\Models\Sensor;
+use App\Models\SensorData;
+use App\Models\SensorReport;
+use App\Models\SensorThresholds;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -54,8 +59,8 @@ class sensorController extends Controller
     public function fetchReadings()
     {
         $readings = SensorData::with('sensor') // eager load sensor data
-            ->orderBy('date', 'desc')
-            ->limit(100) // optional limit
+            ->orderBy('id', 'desc') // newest first
+            ->limit(100)
             ->get()
             ->map(function ($item) {
                 return [
@@ -106,7 +111,7 @@ class sensorController extends Controller
     public function fetch_sensor_data()
     {
         $sensors = Sensor::with(['readings' => function ($query) {
-            $query->orderBy('time', 'asc');
+            $query->orderBy('id', 'asc');
         }])->get();
 
         $result = $sensors->map(function ($sensor) {
@@ -127,133 +132,6 @@ class sensorController extends Controller
         });
 
         return response()->json($result);
-    }
-
-    public function heartbeat(Request $request)
-    {
-        $token = $request->input('token');
-
-        $sensor = Sensor::where('token', $token)->first();
-
-        if (!$sensor) {
-            return response()->json(['error' => false, 'message' => 'Sensor not found'], 404);
-        }
-
-        $sensor->update([
-            'last_seen' => now(),
-            'status' => 'Online',
-        ]);
-
-        sensorData::create([
-            'sensorID' => $sensor->sensorID,
-            'lpg_value' => $request->input('LPG'),
-            'co_value' => $request->input('CO'),
-            'smoke_value' => $request->input('Smoke'),
-            'fire_value' => $request->input('Fire'),
-            'time' => now()->format('H:i:s'),
-            'date' => now()->format('Y-m-d'),
-        ]);
-
-        $threshold = sensorThresholds::find(1);
-        $LPG = $request->input('LPG');
-        $CO = $request->input('CO');
-        $Smoke = $request->input('Smoke');
-        $Fire = $request->input('Fire');
-
-
-        $level = 'Neutral';
-
-        if ($LPG > ($threshold->lpg_value + 40) || $CO > ($threshold->co_value + 40) || $Smoke > ($threshold->smoke_value + 40) || $Fire == 1) {
-            $level = "High";
-        } elseif ($LPG > ($threshold->lpg_value + 10) || $CO > ($threshold->co_value + 10) || $Smoke > ($threshold->smoke_value + 10)) {
-            $level = "Moderate";
-        } elseif ($LPG >= $threshold->lpg_value || $CO >= $threshold->co_value || $Smoke >= $threshold->smoke_value) {
-            $level = "Low";
-        }
-
-        $coordinate = [
-            'sensor' => $sensor->sensor_name,
-            'top' => (float) $sensor->x_axis,
-            'left' => (float) $sensor->y_axis,
-            'level' => $level
-        ];
-
-        $coordinates = Cache::get('active_coordinates', []);
-        $coordinates = array_filter($coordinates, fn($coord) => $coord['sensor'] !== $sensor->name);
-        $coordinates[] = $coordinate;
-        Cache::put('active_coordinates', $coordinates, now()->addMinutes(5));
-
-
-        if ($level !== 'Neutral') {
-            if ($sensor->isAlert === false) {
-                $sensor->update([
-                    'isAlert' => true,
-                ]);
-            }
-            Cache::put('active_coordinates', array_values($coordinates), now()->addMinutes(5));
-            event(new AssignToClassEvent($coordinates));
-            $key = 'last_email_sent_' . $sensor->sensorID;
-            $lastEmailSent = Cache::get($key);
-
-            $priorityContacts = [];
-
-            if (!$lastEmailSent || now()->diffInMinutes($lastEmailSent) >= 5) {
-
-                if ($level == "High") {
-                    $priorityContacts = contacts::whereNotNull('email')->get();
-                } else if ($level == "Moderate") {
-                    $priorityContacts = contacts::whereNotNull('email')
-                        ->whereIn('priority_level', ['Moderate', 'Low'])
-                        ->get();
-                } else {
-                    $priorityContacts = contacts::whereNotNull('email')
-                        ->where('priority_level', 'Low')
-                        ->get();
-                }
-
-                $activeMessage = message::where('isActive', true)->first();
-                $customMessage = $activeMessage ? $activeMessage->content : 'Please take immediate action and investigate the situation.';
-
-                foreach ($priorityContacts as $contact) {
-                    Mail::to($contact->email)->send(
-                        new AlertMail(
-                            $sensor->sensor_name,
-                            $level,
-                            $LPG,
-                            $CO,
-                            $Smoke,
-                            $Fire,
-                            $customMessage // <-- Pass it here
-                        )
-                    );
-                }
-
-                Cache::put($key, now(), now()->addMinutes(5));
-            }
-        } else {
-            if ($sensor->isAlert === true) {
-                $sensor->update([
-                    'isAlert' => false,
-                ]);
-            }
-            $coordinates = Cache::get('active_coordinates', []);
-            $coordinates = array_filter($coordinates, fn($coord) => $coord['sensor'] !== $sensor->sensor_name);
-            Cache::put('active_coordinates', array_values($coordinates), now()->addMinutes(5));
-            // Cache::forget('active_coordinates');
-        }
-
-        return response()->json(['success' => true, 'message' => 'Heartbeat and readings saved', 'Object' => $coordinate]);
-
-        // Request Structure "POST"
-        // URL = "http://127.0.0.1:8000/api/sensor/heartbeat"
-        // Body: JSON
-        // {
-        //     "LPG" : 27.3,
-        //     "CO" : 55,
-        //     "Smoke" : 3.7,
-        //     "Fire" : 0,
-        //     "token" : "192.168.211.253"
-        // }
     }
 
     public function updateSensor(Request $request, $sensorID)
@@ -298,5 +176,347 @@ class sensorController extends Controller
         $sensor->delete();
 
         return redirect()->back()->with('success', 'Sensor delete successfully!');
+    }
+
+    public function heartbeat(Request $request)
+    {
+        $sensor = $this->getSensorByToken($request->input('token'));
+
+        if (!$sensor) {
+            return response()->json(['error' => false, 'message' => 'Sensor not found'], 404);
+        }
+
+        $this->updateSensorStatus($sensor); //Update to online
+        $this->storeSensorData($sensor, $request); //Stores the sensor Data
+
+        $newReading = [
+            'time' => now()->format('H:i:s'),
+            'lpg_value' => $request->input('LPG'),
+            'co_value' => $request->input('CO'),
+            'smoke_value' => $request->input('Smoke'),
+            'fire_value' => $request->input('Fire'),
+        ];
+
+        event(new GraphEvent($sensor->sensorID, $newReading));
+
+
+        $level = $this->determineAlertLevel($request);
+        $coordinate = $this->Coordinates($sensor, $level);
+
+        if ($level !== 'Neutral') {
+            $this->sendAlertEmails($sensor, $level, $request);
+            event(new AssignToClassEvent());
+        } else {
+            $this->resetAlertStatus($sensor);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Heartbeat and readings saved',
+            'Object' => $coordinate
+        ]);
+
+        // Request Structure "POST"
+        // URL = "http://127.0.0.1:8000/api/sensor/heartbeat"
+        // Body: JSON
+        // {
+        //     "LPG" : 27.3,
+        //     "CO" : 55,
+        //     "Smoke" : 3.7,
+        //     "Fire" : 0,
+        //     "token" : "192.168.211.253"
+        // }
+    }
+
+    private function getSensorByToken($token)
+    {
+        return Sensor::where('token', $token)->first();
+    }
+
+    private function updateSensorStatus($sensor)
+    {
+        $sensor->update([
+            'last_seen' => now(),
+            'status' => 'Online',
+        ]);
+    }
+
+    private function storeSensorData($sensor, $request)
+    {
+        // Create new reading
+        sensorData::create([
+            'sensorID'   => $sensor->sensorID,
+            'lpg_value'  => $request->input('LPG'),
+            'co_value'   => $request->input('CO'),
+            'smoke_value' => $request->input('Smoke'),
+            'fire_value' => $request->input('Fire'),
+            'time'       => now()->format('H:i:s'),
+            'date'       => now()->format('Y-m-d'),
+        ]);
+
+        // Count total records
+        $count = sensorData::count();
+
+        // Delete oldest if more than 100
+        if ($count > 100) {
+            $toDelete = $count - 100;
+            sensorData::orderBy('created_at', 'asc') // oldest first
+                ->limit($toDelete)
+                ->delete();
+        }
+    }
+
+    private function determineAlertLevel($request)
+    {
+        $threshold = sensorThresholds::find(1);
+        $LPG = $request->input('LPG');
+        $CO = $request->input('CO');
+        $Smoke = $request->input('Smoke');
+        $Fire = $request->input('Fire');
+
+        if ($LPG > ($threshold->lpg_value + 500) || $CO > ($threshold->co_value + 500) || $Smoke > ($threshold->smoke_value + 500) || $Fire == 1) {
+            return "High";
+        } elseif ($LPG > ($threshold->lpg_value + 200) || $CO > ($threshold->co_value + 200) || $Smoke > ($threshold->smoke_value + 200)) {
+            return "Moderate";
+        } elseif ($LPG >= $threshold->lpg_value || $CO >= $threshold->co_value || $Smoke >= $threshold->smoke_value) {
+            return "Low";
+        }
+
+        return "Neutral";
+    }
+
+    private function Coordinates($sensor, $level)
+    {
+        $coordinate = [
+            'sensor' => $sensor->sensor_name,
+            'top' => (float) $sensor->x_axis,
+            'left' => (float) $sensor->y_axis,
+            'level' => $level
+        ];
+
+        return $coordinate;
+    }
+
+    private function sendAlertEmails($sensor, $level, $request)
+    {
+        if ($this->isDuplicateAlert($sensor, $level)) {
+            return;
+        }
+
+        $priorityContacts = $this->getContactsByLevel($level);
+
+        $this->activateAlertStatus($sensor);
+
+        $report = $this->storeSensorReport($sensor, $request);
+
+        $this->storeActiveHistory($sensor, $report->id, $level);
+
+        $customMessage = $this->getAlertMessageByLevel($level);
+
+        $this->emailContacts($priorityContacts, $sensor, $level, $request, $customMessage);
+    }
+
+    private function activateAlertStatus($sensor)
+    {
+        if ($sensor->isAlert === false) {
+            $sensor->update(['isAlert' => true]);
+        }
+    }
+
+    private function resetAlertStatus($sensor)
+    {
+        if ($sensor->isAlert === true) {
+            $sensor->update(['isAlert' => false]);
+        }
+    }
+
+    private function isDuplicateAlert($sensor, $level)
+    {
+        $recentHistory = activeSensorHistory::where('sensorID', $sensor->sensorID)
+            ->where('dateTime', '>=', now()->subMinutes(5))
+            ->latest('dateTime')
+            ->first();
+
+        return $recentHistory && $recentHistory->level === $level;
+    }
+
+    private function getContactsByLevel($level)
+    {
+        if ($level === "High") {
+            return contacts::whereNotNull('email')->get();
+        }
+
+        if ($level === "Moderate") {
+            return contacts::whereNotNull('email')
+                ->whereIn('priority_level', ['Moderate', 'Low'])
+                ->get();
+        }
+
+        // Low level
+        return contacts::whereNotNull('email')
+            ->where('priority_level', 'Low')
+            ->get();
+    }
+
+    private function storeSensorReport($sensor, $request)
+    {
+        return sensorReport::create([
+            'sensorID'    => $sensor->sensorID,
+            'lpg_value'   => $request->input('LPG'),
+            'co_value'    => $request->input('CO'),
+            'smoke_value' => $request->input('Smoke'),
+            'fire_value'  => $request->input('Fire'),
+            'date'        => now()->format('Y-m-d'),
+            'time'        => now()->format('H:i:s'),
+        ]);
+    }
+
+    private function storeActiveHistory($sensor, $reportId, $level)
+    {
+        activeSensorHistory::create([
+            'sensorID' => $sensor->sensorID,
+            'reportID' => $reportId,
+            'level'    => $level,
+            'dateTime' => now(),
+        ]);
+    }
+
+    private function getAlertMessageByLevel($level)
+    {
+        $activeMessage = message::where('isActive', true)
+            ->where('priority', $level)
+            ->first();
+
+        return $activeMessage
+            ? $activeMessage->content
+            : 'Please take immediate action and investigate the situation.';
+    }
+
+    private function emailContacts($contacts, $sensor, $level, $request, $message)
+    {
+        foreach ($contacts as $contact) {
+            Mail::to($contact->email)->send(
+                new AlertMail(
+                    $sensor->sensor_name,
+                    $level,
+                    $request->input('LPG'),
+                    $request->input('CO'),
+                    $request->input('Smoke'),
+                    $request->input('Fire'),
+                    $message
+                )
+            );
+
+            if (!empty($contact->phone)) {
+                $this->sendSms($contact->phone, $message, $sensor, $level);
+            }
+        }
+    }
+
+    private function sendSms($phone, $message, $sensor, $level)
+    {
+        $url = "https://www.traccar.org/sms";
+
+        $activeKey = mailingKeys::where('isActive', true)->first();
+
+        if ($activeKey) {
+            $token = $activeKey->smsToken;
+        }
+
+        $customMessage = "⚠️ Warning Alert: Sensor " . ($sensor->sensor_name ?? 'Unknown') . " triggered (" . ($level ?? 'N/A') . ")\n\n" . $message;
+
+        $response = Http::withHeaders([
+            'Authorization' => $token,
+            'Content-Type' => 'application/json',
+        ])->post($url, [
+            'to' => $phone,
+            'message' => $customMessage,
+        ]);
+
+        $this->saveOutboundMessage($phone, $level, $response->successful(), $response);
+
+        return $response->json();
+    }
+
+    private function saveOutboundMessage($phone, $level, $isSuccess, $response)
+    {
+        $recipient = contacts::where('phone', $phone)->first();
+        if ($level === "Moderate") {
+            $level = "Medium";
+        }
+
+        $msgTemplate = message::where('priority', $level)->first();
+
+        if (!$msgTemplate) {
+            // Option 1: throw an error early with context
+            throw new \Exception("No message template found. Content: " . $level);
+
+            // Option 2: fallback to default template
+            // $msgTemplate = message::first(); 
+        }
+
+        $history = activeSensorHistory::latest()->first();
+
+        messages::create([
+            'recipientID' => $recipient ? $recipient->id : null,
+            'messageID'   => $msgTemplate ? $msgTemplate->id : null,
+            'historyID'   => $history ? $history->id : null,
+            'status'      => $isSuccess ? 'Sent' : 'Failed',
+        ]);
+
+        return $response->json();
+    }
+
+    public function fetchLogs()
+    {
+        $history = activeSensorHistory::with(['sensor', 'report'])
+            ->latest('dateTime')
+            ->get()
+            ->map(function ($h) {
+                return [
+                    'sensorID'       => $h->sensorID,
+                    'sensor_name'    => $h->sensor->sensor_name ?? null,
+                    'sensor_location' => $h->sensor->sensor_location ?? null,
+                    'lpg_value'      => $h->report->lpg_value ?? null,
+                    'co_value'       => $h->report->co_value ?? null,
+                    'smoke_value'    => $h->report->smoke_value ?? null,
+                    'fire_value'     => $h->report->fire_value ?? null,
+                    'dateTime'       => $h->dateTime,
+                    'level'          => $h->level,
+                ];
+            });
+
+        return response()->json($history);
+    }
+
+    public function fetchSensorsActive()
+    {
+        $sensors = Sensor::where('isAlert', true)
+            ->with(['LatestHistory'])
+            ->get()
+            ->map(function ($sensor) {
+                return [
+                    'sensor' => $sensor->sensor_name,
+                    'top'    => $sensor->y_axis,
+                    'left'   => $sensor->x_axis,
+                    'level'  => $sensor->latestHistory?->level ?? 'Unknown',
+                ];
+            });
+
+        return response()->json($sensors);
+    }
+
+    public function markSafe($sensorID)
+    {
+        $sensor = Sensor::find($sensorID);
+
+        if (!$sensor) {
+            return response()->json(['error' => 'Sensor not found'], 404);
+        }
+
+        $sensor->isAlert = false;
+        $sensor->save();
+
+        return redirect()->back()->with('success', 'Sensor mark safe successfully!');
     }
 }

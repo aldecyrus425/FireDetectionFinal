@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\contacts;
+use App\Models\Contacts;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 

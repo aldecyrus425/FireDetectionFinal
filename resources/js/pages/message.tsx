@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectItem, SelectTrigger, SelectValue, SelectContent } from '@/components/ui/select'
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
+import { PageSubtitles, updateSubtitles } from '@/subtitles';
 import { BreadcrumbItem } from '@/types'
 import { Head, router, useForm } from '@inertiajs/react';
 import { create } from 'domain';
@@ -64,23 +65,23 @@ const message = () => {
         });
         setUpdateMessage(message);
     }
-    const submit: FormEventHandler = (e) => {
-        e.preventDefault();
+    // const submit: FormEventHandler = (e) => {
+    //     e.preventDefault();
 
-        post(route('add-message'), {
-            preserveScroll: true,
-            onSuccess: () => {
-                toast.success('Message created successfully!');
-                setAddMessage(false);
-                resetCreate();
-                fetchMessages();
-            },
-            onError: (errors) => {
-                const errorMessages = Object.values(errors).flat();
-                toast.error(errorMessages[0] || 'Failed to create message!');
-            }
-        })
-    }
+    //     post(route('add-message'), {
+    //         preserveScroll: true,
+    //         onSuccess: () => {
+    //             toast.success('Message created successfully!');
+    //             setAddMessage(false);
+    //             resetCreate();
+    //             fetchMessages();
+    //         },
+    //         onError: (errors) => {
+    //             const errorMessages = Object.values(errors).flat();
+    //             toast.error(errorMessages[0] || 'Failed to create message!');
+    //         }
+    //     })
+    // }
 
     useEffect(() => {
         fetchMessages();
@@ -144,7 +145,7 @@ const message = () => {
                     <div className='flex justify-between'>
                         <div>
                             <h1 className='text-2xl font-semibold'>Messages List</h1>
-                            <p className='text-sm'>Sample Description of this page</p>
+                            <p className='text-sm'>{PageSubtitles.message}</p>
                         </div>
                         <div>
                             {/* <button onClick={() => setAddMessage(true)} className='py-2 px-4 cursor-pointer rounded-md bg-green-400 font-semibold flex gap-2 items-center'><MdOutlineMessage /> Add Message</button> */}
@@ -152,25 +153,29 @@ const message = () => {
                     </div>
                     <hr className='mt-2 mb-5 border-slate-600' />
                     <div className="flex flex-wrap gap-4 justify-center">
-                        {messages.map((message) => (
-                            <div key={message.id} className="p-4 border rounded-xl w-full sm:w-[48%] lg:w-[30%] xl:w-[32%]">
-                                <div className={`font-semibold ${message.priority === 'High'
+                        {messages.length > 0 ? (
+                            messages.map((message) => (
+                                <div key={message.id} className="p-4 border rounded-xl w-full sm:w-[48%] lg:w-[30%] xl:w-[32%]">
+                                    <div className={`font-semibold ${message.priority === 'High'
                                         ? 'text-red-300'
                                         : message.priority === 'Medium'
                                             ? 'text-yellow-400'
                                             : 'text-green-300'
-                                    }`}>{message.priority} Alert</div>
-                                <hr className="my-2" />
-                                <span className="font-medium">{message.title}</span>
-                                <div className="text-sm h-140 overflow-y-auto whitespace-pre-wrap text-justify p-2">
-                                    {message.content}
+                                        }`}>{message.priority} Alert</div>
+                                    <hr className="my-2" />
+                                    <span className="font-medium">{message.title}</span>
+                                    <div className="text-sm h-140 overflow-y-auto whitespace-pre-wrap text-justify p-2">
+                                        {message.content}
+                                    </div>
+                                    <div className="inline-flex gap-4 justify-end w-full px-4 mt-3">
+                                        <button className="px-2 py-1 rounded text-white bg-green-400 hover:bg-green-900" onClick={() => { setSelectedMessage(message); setViewMessage(true); }}>View</button>
+                                        <button className="px-2 py-1 rounded text-white bg-indigo-400 hover:bg-indigo-900" onClick={() => onEditMessage(message)}>Update</button>
+                                    </div>
                                 </div>
-                                <div className="inline-flex gap-4 justify-end w-full px-4 mt-3">
-                                    <button className="px-2 py-1 rounded text-white bg-green-400 hover:bg-green-900" onClick={() => { setSelectedMessage(message); setViewMessage(true); }}>View</button>
-                                    <button className="px-2 py-1 rounded text-white bg-indigo-400 hover:bg-indigo-900" onClick={() => onEditMessage(message)}>Update</button>
-                                </div>
-                            </div>
-                        ))}
+                            ))
+                        ) : (
+                            <span>No message data.</span>
+                        )}
                     </div>
 
                     {/* <div className='overflow-x-auto rounded-xl shadow-sm'>
@@ -305,7 +310,7 @@ const message = () => {
                 )
             } />
 
-            <Modal header='Update Message' subtitle='sample subtitle' isVisible={updateMessage !== null} onClose={() => setUpdateMessage(null)} children={
+            <Modal header='Update Message' subtitle={updateSubtitles.message} isVisible={updateMessage !== null} onClose={() => setUpdateMessage(null)} children={
                 <>
                     <form onSubmit={updateSubmit}>
                         <div className='overflow-x-auto p-4'>

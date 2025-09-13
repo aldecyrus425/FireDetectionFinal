@@ -1,15 +1,39 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import MapImage from './map-image';
+import { toast } from 'react-toastify';
 
 
 interface MapAlertInterface {
     coordinates: { sensor: string, top: number, left: number, level: string }[];
     isVisible: boolean;
     onclose: () => void;
+    src: string | null;
 }
 
-const MapAlert = ({ coordinates, isVisible, onclose }: MapAlertInterface) => {
-    if (!isVisible) return null;
+const MapAlert = ({ coordinates, isVisible, onclose, src }: MapAlertInterface) => {
+    const [imageSrc, setImageSrc] = useState<string | null>(null);
+
+    const fetchMapImage = async () => {
+        try {
+            const response = await fetch(route('image.fetch'));
+            const data = await response.json();
+            setImageSrc(data.src);
+        }
+        catch (e) {
+            const errorMessage = e instanceof Error ? e.message : String(e);
+            toast.error(errorMessage);
+        }
+    }
+
+    useEffect(() => {
+        if (isVisible && !src) { // Only fetch from DB if no manual src is passed
+            fetchMapImage();
+        } else {
+            setImageSrc(src); // Use provided blob URL directly
+        }
+    }, [isVisible, src]);
+
+    if (!isVisible || !imageSrc) return null;
     return (
         <>
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-40 py-20">
@@ -31,9 +55,9 @@ const MapAlert = ({ coordinates, isVisible, onclose }: MapAlertInterface) => {
                             <span className='text-sm italic'>Low</span>
                         </div>
                     </div>
-                    <div className="h-[calc(100%-28px)] relative">
+                    <div className="h-[calc(100%-50px)] relative">
                         {/* Map */}
-                        <MapImage />
+                        <MapImage src={imageSrc} />
 
                         {/* Grid overlay 
                         <div className="absolute inset-0 grid grid-cols-10 grid-rows-10 pointer-events-none">

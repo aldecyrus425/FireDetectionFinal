@@ -29,8 +29,16 @@ class Sensor extends Model
         'isAlert' => 'boolean',
     ];
 
-    public function readings()
+    public function Readings()
     {
         return $this->hasMany(SensorData::class, 'sensorID', 'sensorID');
     }
+
+    public function LatestHistory()
+    {
+        return $this->hasOne(ActiveSensorHistory::class, 'sensorID', 'sensorID')
+            ->latestOfMany('dateTime'); // get the latest by dateTime
+    }
+
+    
 }

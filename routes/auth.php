@@ -11,17 +11,22 @@ use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\sensorController;
 use Illuminate\Support\Facades\Route;
 
+
 Route::middleware('guest')->group(function () {
+    Route::get('/db-check', function () {
+        return DB::connection()->getDatabaseName();
+    });
+    
     Route::get('register', [RegisteredUserController::class, 'create'])
         ->name('register');
 
     Route::post('register', [RegisteredUserController::class, 'store']);
 
     Route::get('/', [AuthenticatedSessionController::class, 'create'])
-        ->name('loginPage');
+        ->name('login');
 
     Route::post('login', [AuthenticatedSessionController::class, 'store'])
-        ->name('login');
+        ->name('loginFunction');
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');

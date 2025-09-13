@@ -178,6 +178,19 @@ const Components = () => {
         })
     }
 
+    const handleMarkSafeSensor = (sensorID: number) => {
+        router.put(route('sensors.markSafe', sensorID), {}, {
+            onSuccess: () => {
+                toast.success("Sensor marked as safe!");
+                fetchSensors();
+            },
+            onError: (e) => {
+                const errorMessages = Object.values(e).flat();
+                toast.error(errorMessages[0] || "Failed to update sensor");
+            }
+        });
+    };
+
 
     return (
         <>
@@ -230,6 +243,7 @@ const Components = () => {
                                             <button className='px-2 py-1 rounded text-white bg-green-400 hover:bg-green-900 dark:bg-green-400' onClick={() => setViewSensor(components)}>View</button>
                                             <button className='px-2 py-1 rounded text-white bg-indigo-400 hover:bg-indigo-900 dark:bg-indigo-400' onClick={() => onEditSensor(components)}>Edit</button>
                                             <button className='px-2 py-1 rounded text-white bg-red-400 hover:bg-red-900 dark:bg-red-400' onClick={() => setDeleteSensor(components)}>Remove</button>
+                                            {components.isAlert ? <button className='px-2 py-1 rounded text-white bg-yellow-400 hover:bg-yellow-500 dark:bg-yellow-400' onClick={() => handleMarkSafeSensor(components.sensorID)}>Mark Safe</button> : <></>}
                                         </td>
                                     </tr>
                                 ))}
@@ -329,6 +343,9 @@ const Components = () => {
                 leftcoordination={previewCoord.x + '%'}
                 isVisible={showMapLayout}
                 onclose={() => setMapLayout(false)}
+                src={null}
+                showGrid={true}
+                showPin={true}
             />
 
             <Modal header='View Sensor' subtitle='sample subtitle' isVisible={viewSensor !== null} onClose={() => setViewSensor(null)} children={

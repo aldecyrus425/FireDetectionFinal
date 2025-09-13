@@ -11,24 +11,17 @@ class AssignToClassEvent implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public array $coordinates;
-
-    public function __construct(array $coordinates)
+    public function __construct()
     {
-        $this->coordinates = $coordinates;
+
     }
-
-    public function broadcastOn(): array
+    public function broadcastOn()
     {
-        return [
-            new Channel('public-alert'),
-        ];
+        return new Channel('public-alert');
     }
 
     public function broadcastWith(): array
     {
-        return [
-            'coordinates' => $this->coordinates,
-        ];
+        return [];
     }
 }

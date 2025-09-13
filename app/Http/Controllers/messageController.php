@@ -2,7 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\message;
+use App\Models\Message;
+use App\Models\Messages;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -63,5 +64,16 @@ class messageController extends Controller
         $message->save();
 
         return redirect()->back()->with('success', 'Message activated successfully!');
+    }
+
+    public function fetchMessages()
+    {
+        $messages = messages::with([
+            'recipient',          // recipient (User or Contact)
+            'template',           // the message template
+            'history.sensor',     // link to sensor through history
+        ])->latest()->get();
+
+        return response()->json($messages);
     }
 }

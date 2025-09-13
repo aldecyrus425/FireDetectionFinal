@@ -4,7 +4,7 @@ import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { SharedData, type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, Contact, Folder, LayoutGrid, Logs, MessageCircleMoreIcon, PanelTopClose, ParkingMeter, User } from 'lucide-react';
+import { BookOpen, Contact, Folder, LayoutGrid, Logs, MessageCircleMoreIcon, MessageSquareMoreIcon, PanelTopClose, ParkingMeter, User } from 'lucide-react';
 import AppLogo from './app-logo';
 import { MdElectricMeter } from 'react-icons/md';
 
@@ -45,6 +45,11 @@ const mainNavItems: (NavItem & { hiddenForRoles?: string[] })[] = [
         title: 'Message',
         href: '/message',
         icon: MessageCircleMoreIcon,
+    },
+    {
+        title: 'Outbound Message',
+        href: '/outbound-message',
+        icon: MessageSquareMoreIcon,
     },
 ];
 

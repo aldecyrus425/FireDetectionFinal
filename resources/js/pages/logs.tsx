@@ -10,58 +10,42 @@ const breadcrumbs: BreadcrumbItem[] = [
         href: '/logs'
     }
 ];
-type sensorData = {
-    id: number,
+
+
+type historyData = {
+    sensorID: number,
     sensor_name: string,
     sensor_location: string,
     lpg_value: number,
     co_value: number,
     smoke_value: number,
     fire_value: number,
-    date: string,
-    time: string,
+    dateTime: string,
+    level: string
 }
 
-type sensorThreshold = {
-    lpg_value: number,
-    co_value: number,
-    smoke_value: number,
-    fire_value: number,
-}
+
 
 const logs = () => {
 
-    const [sensor, setSensor] = useState<sensorData[]>([]);
-    const [threshold, setThreshold] = useState<sensorThreshold[]>([]);
+    const [sensor, setSensor] = useState<historyData[]>([]);
     useEffect(() => {
-        fetchReadings();
+        fetchLogs();
     }, []);
 
-    useEffect(() => {
-        fetchThresholds();
-    }, [])
-
-    const fetchReadings = async () => {
+    const fetchLogs = async () => {
         try {
-            const response = await fetch(route('fetch-readings'));
+            const response = await fetch(route('fetch-history'));
             const data = await response.json();
             setSensor(data);
+            console.log(data);
         } catch (e) {
             const errorMessage = e instanceof Error ? e.message : String(e);
             toast.error(errorMessage);
         }
     }
 
-    const fetchThresholds = async () => {
-        try {
-            const response = await fetch(route('fetch-threshold'));
-            const data = await response.json();
-            setThreshold(data);
-        } catch (e) {
-            const errorMessage = e instanceof Error ? e.message : String(e);
-            toast.error(errorMessage);
-        }
-    }
+    
     return (
         <>
             <AppLayout breadcrumbs={breadcrumbs}>
@@ -86,41 +70,16 @@ const logs = () => {
                                 </tr>
                             </thead>
                             <tbody className='divide-y divide-gray-100 dark:divide-gray-700'>
-                                {sensor.map((sensor) => {
-                                    let chemicalLevel = 'Normal';
-                                    const t = threshold[0];
-
-                                    const getLevel = (excess: number) => {
-                                        if (excess > 20) return 'HIGH';
-                                        if (excess > 10) return 'MEDIUM';
-                                        return 'LOW';
-                                    };
-
-                                    const chemicals = [
-                                        { name: 'CO', value: sensor.co_value, threshold: t.co_value },
-                                        { name: 'LPG', value: sensor.lpg_value, threshold: t.lpg_value },
-                                        { name: 'SMOKE', value: sensor.smoke_value, threshold: t.smoke_value },
-                                        { name: 'FIRE', value: sensor.fire_value, threshold: t.fire_value },
-                                    ];
-
-                                    for (const chem of chemicals) {
-                                        const excess = chem.value - chem.threshold;
-                                        if (excess > 0) {
-                                            chemicalLevel = `${chem.name} ${getLevel(excess)}`;
-                                            break;
-                                        }
-                                    }
+                                {sensor.map((sensor, index) => {
                                     return (
-                                        <tr key={sensor.id} className='hover:bg-gray-100 dark:hover:bg-gray-800 transition'>
-                                            <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900 dark:text-gray-100'>{sensor.id}</td>
+                                        <tr key={index} className='hover:bg-gray-100 dark:hover:bg-gray-800 transition'>
+                                            <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900 dark:text-gray-100'>{sensor.sensorID}</td>
                                             <td className='px-6 py-4 text-center whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white'>{sensor.sensor_name}</td>
                                             <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500 dark:text-gray-300'>{sensor.sensor_location}</td>
-                                            <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500 dark:text-gray-300'>
-                                                {chemicalLevel}
-                                            </td>
-                                            <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500 dark:text-gray-300'>{sensor.time} {sensor.date}</td>
+                                            <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500 dark:text-gray-300'>{sensor.level}</td>
+                                            <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500 dark:text-gray-300'>{sensor.dateTime}</td>
                                         </tr>
-                                    )
+                                    );
                                 })}
 
                             </tbody>
@@ -128,7 +87,6 @@ const logs = () => {
                     </div>
                 </div>
             </AppLayout>
-
         </>
     )
 }

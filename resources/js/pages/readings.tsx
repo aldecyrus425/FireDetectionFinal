@@ -1,3 +1,4 @@
+import { Pagination } from '@/components/custom/pagination';
 import Modal from '@/components/custom/universal-modal';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -35,6 +36,9 @@ type sensorForm = {
 
 const Readings = () => {
 
+    const [currentPage, setCurrenPage] = useState(1);
+    const itemsPerPage = 15;
+
     const [sensor, setSensor] = useState<sensorData[]>([]);
     const [calibrateModal, setCalibrateModal] = useState(false);
     const { data, setData, put, processing, errors, reset } = useForm<Required<sensorForm>>({
@@ -62,6 +66,9 @@ const Readings = () => {
             toast.error(errorMessage);
         }
     }
+
+    const totalPages = Math.ceil(sensor.length/itemsPerPage);
+    const currentData = sensor.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
     const fetchThresholds = async () => {
         try {
@@ -126,20 +133,23 @@ const Readings = () => {
                                     <th className='px-6 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider'>Fire</th>
                                 </tr>
                             </thead>
-                            <tbody className='divide-y divide-gray-100 dark:divide-gray-700'>
-                                {sensor.map((components) => (
+                            <tbody className='divide-y divide-gray-100 dark:divide-gray-700 max-h-10 overflow-hidden'>
+                                {currentData.map((components) => (
                                     <tr key={components.id} className='hover:bg-gray-100 dark:hover:bg-gray-800 transition'>
-                                        <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900 dark:text-gray-100'>{components.id}</td>
-                                        <td className='px-6 py-4 text-center whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white'>{components.sensor_name}</td>
-                                        <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500 dark:text-gray-300'>{components.sensor_location}</td>
-                                        <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500 dark:text-gray-300'>{components.lpg_value}</td>
-                                        <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500 dark:text-gray-300'>{components.co_value}</td>
-                                        <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500 dark:text-gray-300'>{components.smoke_value}</td>
-                                        <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500 dark:text-gray-300'>{components.fire_value}</td>
+                                        <td className='px-6 py-3 text-center whitespace-nowrap text-sm text-gray-900 dark:text-gray-100'>{components.id}</td>
+                                        <td className='px-6 py-3 text-center whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white'>{components.sensor_name}</td>
+                                        <td className='px-6 py-3 text-center whitespace-nowrap text-sm text-gray-500 dark:text-gray-300'>{components.sensor_location}</td>
+                                        <td className='px-6 py-3 text-center whitespace-nowrap text-sm text-gray-500 dark:text-gray-300'>{components.lpg_value}</td>
+                                        <td className='px-6 py-3 text-center whitespace-nowrap text-sm text-gray-500 dark:text-gray-300'>{components.co_value}</td>
+                                        <td className='px-6 py-3 text-center whitespace-nowrap text-sm text-gray-500 dark:text-gray-300'>{components.smoke_value}</td>
+                                        <td className='px-6 py-3 text-center whitespace-nowrap text-sm text-gray-500 dark:text-gray-300'>{components.fire_value}</td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
+                        <div className='w-full h-7 inline-flex justify-end align-middle'>
+                            <Pagination totalPages={totalPages} currentPage={currentPage} setPage={setCurrenPage}/>
+                        </div>
                     </div>
                 </div>
             </AppLayout>

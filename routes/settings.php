@@ -18,4 +18,12 @@ Route::middleware('auth')->group(function () {
     Route::get('settings/appearance', function () {
         return Inertia::render('settings/appearance');
     })->name('appearance');
+
+    Route::get('settings/map', function () {
+        return Inertia::render('settings/map');
+    })->name('map');
+    
+    Route::get('settings/message', function () {
+        return Inertia::render('settings/message');
+    })->name('messageSettings');
 });

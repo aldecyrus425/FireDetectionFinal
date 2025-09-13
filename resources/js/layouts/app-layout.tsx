@@ -3,41 +3,53 @@ import MapAlert from '@/components/custom/map-alert';
 import Modal from '@/components/custom/universal-modal';
 import AppLayoutTemplate from '@/layouts/app/app-sidebar-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Slide, ToastContainer } from 'react-toastify';
+import { Slide, toast, ToastContainer } from 'react-toastify';
 
 interface AppLayoutProps {
     children: ReactNode;
     breadcrumbs?: BreadcrumbItem[];
 }
 
-type Coordinate = {
+type Components = {
     sensor: string;
     top: number;
     left: number;
     level: string;
-};
+}
 
 export default function AppLayout({ children, breadcrumbs, ...props }: AppLayoutProps) {
     const [alertModal, setAlertModal] = useState(false);
-    const [coordinates, setCoordinates] = useState<Coordinate[]>([]);
+
+    const [sensor, setSensor] = useState<Components[]>([]);
 
     useEffect(() => {
-        if (typeof window.Echo !== 'undefined') {
-            const channel = window.Echo.channel('public-alert');
+        fetchSensorActive();
 
-            channel.listen('AssignToClassEvent', (e: { coordinates: Coordinate[] }) => {
-                console.log('🔥 Event received:', e.coordinates);
-                setCoordinates(e.coordinates);
-                setAlertModal(true);
-            });
-
-            return () => {
-                window.Echo.leave('public-alert');
-            };
-        } else {
-            console.error('❌ Echo is not defined');
-        }
+        window.Echo.channel('public-alert')
+        .listen('AssignToClassEvent', () => {
+            console.log("📡 Trigger received → refreshing active sensors");
+            fetchSensorActive();
+        });
     }, []);
+
+    const fetchSensorActive = async () => {
+        try {
+            const response = await fetch(route('fetch-sensors-active'));
+            const data = await response.json();
+            if (data && data.length > 0) {
+                setSensor(data);
+                setAlertModal(true); 
+            } else {
+                setSensor([]);
+                setAlertModal(false);
+            }
+        }
+        catch (e) {
+            const errorMessage = e instanceof Error ? e.message : String(e);
+            toast.error(errorMessage);
+        }
+    }
+
 
 
     return (
@@ -59,9 +71,10 @@ export default function AppLayout({ children, breadcrumbs, ...props }: AppLayout
             />
 
             <MapAlert
-                coordinates={coordinates}
                 isVisible={alertModal}
                 onclose={() => setAlertModal(false)}
+                coordinates={sensor}
+                src={null}
             />
         </AppLayoutTemplate>
     );
