@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import MapImage from './map-image';
 import { toast } from 'react-toastify';
+import MapPin from '../../assets/pin.png'
 
 
 interface MapAlertInterface {
@@ -77,29 +78,22 @@ const MapAlert = ({ coordinates, isVisible, onclose, src }: MapAlertInterface) =
 
                         Example pins */}
                         {coordinates.map((coord, index) => {
-                            let bgColor = '';
 
-                            switch (coord.level) {
-                                case 'High':
-                                    bgColor = 'bg-red-500';
-                                    break;
-                                case 'Moderate':
-                                    bgColor = 'bg-yellow-500';
-                                    break;
-                                case 'Low':
-                                    bgColor = 'bg-green-500';
-                                    break;
-                                default:
-                                    bgColor = 'bg-gray-400'; // Fallback color
-                            }
 
                             return (
-                                <span
+                                <img
                                     key={index}
+                                    src={MapPin}
+                                    alt={coord.sensor}
                                     title={coord.sensor}
-                                    className={`absolute w-4 h-4 rounded-full opacity-75 animate-ping ${bgColor}`}
-                                    style={{ top: `${coord.top}%`, left: `${coord.left}%` }}
+                                    className={`absolute w-10 h-10`}
+                                    style={{
+                                        top: `${coord.top}%`,
+                                        left: `${coord.left}%`,
+                                        transform: "translate(-50%, -100%)", // bottom center points to location
+                                    }}
                                 />
+
                             );
                         })}
 

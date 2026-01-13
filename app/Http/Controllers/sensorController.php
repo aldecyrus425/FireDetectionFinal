@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Events\AssignToClassEvent;
 use App\Events\GraphEvent;
+use App\Events\ReadingEvent;
 use App\Mail\AlertMail;
 use App\Models\ActiveSensorHistory;
 use App\Models\Contacts;
@@ -17,6 +18,7 @@ use App\Models\SensorThresholds;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Nette\Schema\Elements\Structure;
 use Predis\Command\Redis\Json\JSONDEL;
@@ -197,9 +199,9 @@ class sensorController extends Controller
             'fire_value' => $request->input('Fire'),
         ];
 
+
         event(new GraphEvent($sensor->sensorID, $newReading));
-
-
+        
         $level = $this->determineAlertLevel($request);
         $coordinate = $this->Coordinates($sensor, $level);
 
@@ -244,7 +246,7 @@ class sensorController extends Controller
     private function storeSensorData($sensor, $request)
     {
         // Create new reading
-        sensorData::create([
+        $reading = sensorData::create([
             'sensorID'   => $sensor->sensorID,
             'lpg_value'  => $request->input('LPG'),
             'co_value'   => $request->input('CO'),
@@ -254,16 +256,30 @@ class sensorController extends Controller
             'date'       => now()->format('Y-m-d'),
         ]);
 
+        $readingEvent = [
+            'id' => $reading->id,
+            'lpg_value' => $request->input('LPG'),
+            'co_value'   => $request->input('CO'),
+            'smoke_value' => $request->input('Smoke'),
+            'fire_value' => $request->input('Fire'),
+            'sensor_name' => $sensor->sensor_name,
+            'sensor_location' => $sensor->sensor_location
+        ];
+
         // Count total records
-        $count = sensorData::count();
+        $count = sensorData::where('sensorID', $sensor->sensorID)->count();
 
         // Delete oldest if more than 100
-        if ($count > 100) {
-            $toDelete = $count - 100;
-            sensorData::orderBy('created_at', 'asc') // oldest first
+        if ($count > 50) {
+            $toDelete = $count - 50;
+
+            sensorData::where('sensorID', $sensor->sensorID)
+                ->orderBy('created_at', 'asc') // delete oldest first
                 ->limit($toDelete)
                 ->delete();
         }
+
+        event( new ReadingEvent($readingEvent));
     }
 
     private function determineAlertLevel($request)

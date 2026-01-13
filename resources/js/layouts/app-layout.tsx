@@ -22,14 +22,29 @@ export default function AppLayout({ children, breadcrumbs, ...props }: AppLayout
 
     const [sensor, setSensor] = useState<Components[]>([]);
 
-    useEffect(() => {
-        fetchSensorActive();
+    // useEffect(() => {
+    //     fetchSensorActive();
 
-        window.Echo.channel('public-alert')
-        .listen('AssignToClassEvent', () => {
-            console.log("📡 Trigger received → refreshing active sensors");
-            fetchSensorActive();
-        });
+    //     window.Echo.channel('public-alert')
+    //     .listen('AssignToClassEvent', () => {
+    //         console.log("📡 Trigger received → refreshing active sensors");
+    //         fetchSensorActive();
+    //     });
+    // }, []);
+
+    useEffect(() => {
+        const fetchData = async () => {
+            await fetchSensorActive();
+        };
+    
+        // Run immediately
+        fetchData();
+    
+        // Then run every 2s
+        const interval = setInterval(fetchData, 2000);
+    
+        // Cleanup interval on unmount
+        return () => clearInterval(interval);
     }, []);
 
     const fetchSensorActive = async () => {

@@ -48,13 +48,44 @@ const Readings = () => {
         fire_value: 0
     });
 
+    // useEffect(() => {
+    //     fetchReadings();
+    // }, []);
+
     useEffect(() => {
-        fetchReadings();
+        const fetchData = async () => {
+            await fetchReadings();
+        };
+    
+        // Run immediately
+        fetchData();
+    
+        // Then run every 2s
+        const interval = setInterval(fetchData, 2000);
+    
+        // Cleanup interval on unmount
+        return () => clearInterval(interval);
     }, []);
 
     useEffect(() => {
         fetchThresholds();
     }, [])
+
+    // useEffect(() => {
+    //     const channel = window.Echo.channel("reading");
+
+    //     const listener = (payload: { reading: sensorData }) => {
+    //         console.log("📡 New reading received:", payload);
+
+    //         setSensor(prev => [payload.reading, ...prev]);
+    //     };
+
+    //     channel.listen(".reading.update", listener);
+
+    //     return () => {
+    //         channel.stopListening(".reading.update", listener);
+    //     };
+    // }, []);
 
     const fetchReadings = async () => {
         try {
@@ -67,7 +98,7 @@ const Readings = () => {
         }
     }
 
-    const totalPages = Math.ceil(sensor.length/itemsPerPage);
+    const totalPages = Math.ceil(sensor.length / itemsPerPage);
     const currentData = sensor.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
     const fetchThresholds = async () => {
@@ -148,7 +179,7 @@ const Readings = () => {
                             </tbody>
                         </table>
                         <div className='w-full h-7 inline-flex justify-end align-middle'>
-                            <Pagination totalPages={totalPages} currentPage={currentPage} setPage={setCurrenPage}/>
+                            <Pagination totalPages={totalPages} currentPage={currentPage} setPage={setCurrenPage} />
                         </div>
                     </div>
                 </div>

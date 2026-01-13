@@ -60,9 +60,25 @@ export default function Dashboard() {
     const [sensorData, setSensorData] = useState<Sensor[]>([]);
     const [alertModal, setAlertModal] = useState(true);
 
+    // useEffect(() => {
+    //     fetchSensorData();
+    // }, [])
+
+    // Temporary
     useEffect(() => {
-        fetchSensorData();
-    }, [])
+        const fetchData = async () => {
+            await fetchSensorData();
+        };
+    
+        // Run immediately
+        fetchData();
+    
+        // Then run every 2s
+        const interval = setInterval(fetchData, 2000);
+    
+        // Cleanup interval on unmount
+        return () => clearInterval(interval);
+    }, []);
 
     useEffect(() => {
         fetchDashboardWidgets();
@@ -92,24 +108,27 @@ export default function Dashboard() {
         }
     };
 
-    useEffect(() => {
-        window.Echo.channel("graph")
-            .listen(".graph.update", (payload: { sensorID: number, reading: any }) => {
-                console.log("📡 New graph data:", payload);
+    // useEffect(() => {
+    //     window.Echo.channel("graph")
+    //         .listen(".graph.update", (payload: { sensorID: number, reading: any }) => {
+    //             console.log("📡 New graph data:", payload);
 
-                setSensorData(prev =>
-                    prev.map(sensor => {
-                        if (sensor.sensorID === payload.sensorID) {
-                            return {
-                                ...sensor,
-                                readings: [...sensor.readings, payload.reading].slice(-10)
-                            };
-                        }
-                        return sensor;
-                    })
-                );
-            });
-    }, []);
+    //             setSensorData(prev =>
+    //                 prev.map(sensor => {
+    //                     if (sensor.sensorID === payload.sensorID) {
+    //                         return {
+    //                             ...sensor,
+    //                             readings: [...sensor.readings, payload.reading].slice(-10)
+    //                         };
+    //                     }
+    //                     return sensor;
+    //                 })
+    //             );
+    //         });
+    // }, []);
+
+    
+    
 
     const fetchDashboardWidgets = async () => {
         try {
